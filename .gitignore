@@ -1,0 +1,35 @@
+# Compiled binaries
+/gohana
+/wireclient
+/benchchart
+*.exe
+*.test
+*.out
+
+# Go build cache / coverage
+/coverage.out
+/cover.html
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+
+# OS / shell artifacts
+*.log
+
+# Local Postgres data dirs (created by docs and CONTRIBUTING walkthrough)
+/tmp/gohana_pgdata
+gohana_pgdata/
+
+# Bench output is committed for the canonical SF=0.1 run, but ignore other
+# runs people might generate locally.
+/bench/results_local*.csv
+/bench/results_*.csv
+!/bench/results.csv
+!/bench/results.svg
+
+# Vendor only if you opt into it
+/vendor/
