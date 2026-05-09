@@ -1,0 +1,9 @@
+gohana
+Copyright 2026 The gohana Authors
+
+This product includes software developed by The gohana Authors,
+licensed under the Apache License, Version 2.0.
+
+Third-party dependencies (see go.mod for full list):
+  - github.com/jackc/pgx/v5 (MIT) — used only by the benchmark harness
+    to connect to PostgreSQL for head-to-head comparison.
