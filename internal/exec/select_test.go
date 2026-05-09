@@ -125,6 +125,70 @@ func TestZoneMapSkip(t *testing.T) {
 	}
 }
 
+// TestConcurrentReaders exercises the read path from many goroutines at once
+// after a bulk write. Regression test for a data race where parallel scans
+// triggered lazy zone-map finalization concurrently. With finalization moved
+// to the write side (under the write lock), concurrent readers should be
+// race-clean. Only meaningful under -race.
+func TestConcurrentReaders(t *testing.T) {
+	cat := catalog.New()
+	sess := session.New(cat)
+	if _, err := sess.Execute("CREATE TABLE c (id INT, v FLOAT)"); err != nil {
+		t.Fatal(err)
+	}
+	const N = 200_000
+	for start := 0; start < N; start += 1000 {
+		var sb strings.Builder
+		sb.WriteString("INSERT INTO c VALUES ")
+		for i := 0; i < 1000; i++ {
+			if i > 0 {
+				sb.WriteByte(',')
+			}
+			id := start + i
+			sb.WriteString("(")
+			sb.WriteString(itoa(id))
+			sb.WriteString(",")
+			sb.WriteString(itoa(id))
+			sb.WriteString(".0)")
+		}
+		if _, err := sess.Execute(sb.String()); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	const workers = 8
+	const iters = 4
+	errs := make(chan error, workers*iters)
+	done := make(chan struct{}, workers)
+	for w := 0; w < workers; w++ {
+		go func() {
+			defer func() { done <- struct{}{} }()
+			for i := 0; i < iters; i++ {
+				out, err := sess.Execute("SELECT SUM(v), COUNT(*) FROM c WHERE id >= 100000 AND id < 100100")
+				if err != nil {
+					errs <- err
+					return
+				}
+				if !strings.Contains(out, "100") {
+					errs <- &checkErr{got: out}
+					return
+				}
+			}
+		}()
+	}
+	for i := 0; i < workers; i++ {
+		<-done
+	}
+	close(errs)
+	for e := range errs {
+		t.Fatalf("worker error: %v", e)
+	}
+}
+
+type checkErr struct{ got string }
+
+func (e *checkErr) Error() string { return "unexpected result: " + e.got }
+
 func itoa(i int) string {
 	if i == 0 {
 		return "0"

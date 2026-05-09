@@ -51,6 +51,7 @@ func ExecuteInsert(stmt *parser.InsertStmt, tbl *storage.Table) (int, error) {
 			return 0, err
 		}
 	}
+	tbl.FinalizeZoneMaps()
 	return len(stmt.Rows), nil
 }
 
@@ -92,6 +93,12 @@ func ExecuteDelete(stmt *parser.DeleteStmt, tbl *storage.Table) (int, error) {
 			count++
 		}
 	})
+	// Tombstones don't shift column min/max, but UPDATE-as-delete-then-append
+	// flows go through this same lock window. Finalize unconditionally so
+	// readers entering RLock next never see a dirty state.
+	if count > 0 {
+		tbl.FinalizeZoneMaps()
+	}
 	return count, nil
 }
 
@@ -149,6 +156,9 @@ func ExecuteUpdate(stmt *parser.UpdateStmt, tbl *storage.Table) (int, error) {
 		if err := tbl.AppendRow(newRow); err != nil {
 			return 0, err
 		}
+	}
+	if len(targets) > 0 {
+		tbl.FinalizeZoneMaps()
 	}
 	return len(targets), nil
 }

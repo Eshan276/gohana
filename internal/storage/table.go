@@ -47,7 +47,8 @@ func (t *Table) NumRows() int {
 func (t *Table) Tombstones() []bool { return t.tomb }
 
 // AppendRow appends a row of values. Caller must hold the write lock.
-// Marks zone maps dirty — call FinalizeZoneMaps after a bulk load.
+// Does NOT update zone maps — call FinalizeZoneMaps after the batch of
+// writes completes (still under the write lock).
 func (t *Table) AppendRow(vals []types.Value) error {
 	if len(vals) != len(t.Columns) {
 		return fmt.Errorf("row arity %d != %d", len(vals), len(t.Columns))
@@ -62,7 +63,9 @@ func (t *Table) AppendRow(vals []types.Value) error {
 	return nil
 }
 
-// FinalizeZoneMaps rebuilds zone maps for all columns. Call after bulk loads.
+// FinalizeZoneMaps rebuilds zone maps for all columns. Call after bulk
+// loads or any DML that mutated the table. The caller MUST hold the write
+// lock; readers must never invoke this themselves (they only RLock).
 func (t *Table) FinalizeZoneMaps() {
 	for i, c := range t.Columns {
 		t.zone[i].recomputeFor(c)
@@ -70,10 +73,10 @@ func (t *Table) FinalizeZoneMaps() {
 	t.zoneDirty = false
 }
 
+// ZoneMap returns the zone map for a column. Read-only; callers hold RLock.
+// Zone maps must already be clean — DML paths finalize them under the write
+// lock before releasing it, so readers never see a dirty state.
 func (t *Table) ZoneMap(colIdx int) *ZoneMap {
-	if t.zoneDirty {
-		t.FinalizeZoneMaps()
-	}
 	return t.zone[colIdx]
 }
 
