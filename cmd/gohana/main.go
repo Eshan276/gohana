@@ -33,11 +33,7 @@ func main() {
 			os.Exit(1)
 		}
 	case "bench":
-		// The TPC-H benchmark driver is wired in a follow-up commit.
-		fmt.Fprintln(os.Stderr, "bench mode not yet wired up in this build")
-		_ = scale
-		_ = pgConn
-		os.Exit(2)
+		runBench(*scale, *pgConn)
 	default:
 		fmt.Fprintf(os.Stderr, "unknown mode %q\n", *mode)
 		os.Exit(2)
