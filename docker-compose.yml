@@ -1,0 +1,35 @@
+# Convenience compose file for running gohana alongside Postgres for the
+# benchmark. Use `docker compose run --rm bench` to execute a one-shot run.
+services:
+  gohana:
+    build: .
+    image: gohana:dev
+    ports:
+      - "7878:7878"
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: gohana_bench
+    ports:
+      - "5432:5432"
+    command: >
+      postgres
+        -c shared_buffers=1GB
+        -c work_mem=256MB
+        -c max_parallel_workers_per_gather=4
+
+  bench:
+    build: .
+    image: gohana:dev
+    depends_on:
+      - postgres
+    entrypoint: ["/gohana"]
+    command:
+      - "-mode=bench"
+      - "-sf=0.1"
+      - "-pg=postgres://postgres:postgres@postgres:5432/gohana_bench?sslmode=disable"
+    profiles: ["bench"]

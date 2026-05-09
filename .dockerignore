@@ -1,0 +1,17 @@
+# Anything not needed inside the build context.
+.git
+.github
+docs
+bench/results*.csv
+bench/*.svg
+*.md
+!README.md
+!LICENSE
+!NOTICE
+testdata/output
+*.log
+*.out
+*.test
+*.prof
+.vscode
+.idea
